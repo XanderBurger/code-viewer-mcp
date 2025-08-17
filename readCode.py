@@ -6,6 +6,16 @@ mcp = FastMCP("Code Viewer")
 CWD = Path('.')
 
 @mcp.tool()
+def set_working_directory(path: str):
+    """Important! Set the working directory for file operations
+    Args:
+        path: The directory path to use as working directory
+    """
+    global CWD
+    CWD = Path(path)
+    return f"Working directory set to: {CWD.resolve()}"
+
+@mcp.tool()
 def read_dir(dir: str):
     """Read all files in the given directory path
 
@@ -105,6 +115,38 @@ def read_file_between_lines(filename: str, start_line: int, end_line: int):
 
     return context_string if context_string else "Could a file with that name"
 
+@mcp.tool()
+def show_tree(max_depth: int = 5):
+    """Show directory tree structure
+    Args:
+        max_depth: Maximum depth to traverse (default 3)
+    """
+    def build_tree(path, prefix="", depth=0):
+        if depth >= max_depth:
+            return ""
+
+        items = sorted(path.iterdir(), key=lambda x: (x.is_file(), x.name))
+        tree_str = ""
+
+        for i, item in enumerate(items):
+            if should_ignore_path(item):
+                continue
+
+            is_last = i == len(items) - 1
+            current_prefix = "└── " if is_last else "├── "
+            tree_str += f"{prefix}{current_prefix}{item.name}\n"
+
+            if item.is_dir() and depth < max_depth - 1:
+                next_prefix = prefix + ("    " if is_last else "│   ")
+                tree_str += build_tree(item, next_prefix, depth + 1)
+
+        return tree_str
+
+    return f"{CWD.name}/\n" + build_tree(CWD)
+
+def should_ignore_path(path: Path) -> bool:
+    ignore_patterns = {'.venv', '__pycache__', '.git', 'node_modules', '.pytest_cache', '.mypy_cache'}
+    return any(part in ignore_patterns for part in path.parts)
 
 def safe_read_file(file_path, max_size_kb=100):
    """Safety wrapper for reading files
@@ -116,6 +158,9 @@ def safe_read_file(file_path, max_size_kb=100):
    """
    try:
        path = Path(file_path)
+
+       if should_ignore_path(path):
+           return False, "[Ignored path]"
 
        if not path.exists():
            return False, "[File not found]"
@@ -138,3 +183,8 @@ def safe_read_file(file_path, max_size_kb=100):
        return False, "[Permission denied]"
    except Exception as e:
        return False, f"[Error: {str(e)}]"
+
+
+
+if __name__ == "__main__":
+    mcp.run(transport='stdio')
