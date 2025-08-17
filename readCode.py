@@ -78,7 +78,7 @@ def read_file(filename: str):
     return context_string if context_string else "Could not find files with that name"
 
 @mcp.tool()
-def read_multiple_files(pattern: str) -> str:
+def read_multiple_files(pattern: str):
     """Read all files matching a pattern
 
     Args:
